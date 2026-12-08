@@ -16,7 +16,7 @@ const crypto = require('crypto');
 const { DdddOcr } = require('ddddocr-node');
 
 const PORT = Number(process.env.PORT || 3654);
-const HOST = process.env.HOST || '0.0.0.0';
+const HOST = process.env.HOST || '127.0.0.1';
 const MAX_BODY = 12 * 1024 * 1024;
 
 const ocr = new DdddOcr();
