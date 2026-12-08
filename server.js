@@ -1,5 +1,6 @@
 /**
- * OpenAI 兼容的 ddddocr HTTP 服务。
+ * 纯 Node.js 实现的 OpenAI 兼容 ddddocr HTTP 服务。
+ * 不再调用 Python 子进程。
  *
  * 启动：node server.js
  * 端口：PORT 环境变量，默认 3654
@@ -11,14 +12,15 @@
  */
 
 const http = require('http');
-const { spawn } = require('child_process');
-const path = require('path');
 const crypto = require('crypto');
+const { DdddOcr } = require('ddddocr-node');
 
 const PORT = Number(process.env.PORT || 3654);
 const HOST = process.env.HOST || '0.0.0.0';
-const WORKER = path.join(__dirname, 'ocr_worker.py');
 const MAX_BODY = 12 * 1024 * 1024;
+
+const ocr = new DdddOcr();
+let ocrQueue = Promise.resolve();
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -115,40 +117,10 @@ async function normalizeImage(ref) {
 }
 
 function runOcr(base64) {
-  return new Promise((resolve, reject) => {
-    const child = spawn('python', [WORKER], {
-      cwd: __dirname,
-      stdio: ['pipe', 'pipe', 'pipe']
-    });
-    let stdout = '';
-    let stderr = '';
-    const timer = setTimeout(() => {
-      child.kill();
-      reject(new Error('OCR 超时'));
-    }, 30000);
-
-    child.stdout.on('data', (chunk) => {
-      stdout += chunk.toString();
-    });
-    child.stderr.on('data', (chunk) => {
-      stderr += chunk.toString();
-    });
-    child.on('error', (err) => {
-      clearTimeout(timer);
-      reject(new Error(`启动 Python 失败: ${err.message}`));
-    });
-    child.on('close', (code) => {
-      clearTimeout(timer);
-      if (code !== 0) {
-        reject(new Error(stderr.trim() || `Python 退出码 ${code}`));
-        return;
-      }
-      resolve(stdout.trim());
-    });
-
-    child.stdin.write(base64);
-    child.stdin.end();
-  });
+  const image = Buffer.from(base64, 'base64');
+  const task = ocrQueue.then(() => ocr.classification(image));
+  ocrQueue = task.catch(() => {});
+  return task;
 }
 
 function buildCompletion(model, text) {
@@ -206,7 +178,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
 
   if (url.pathname === '/health' && req.method === 'GET') {
-    sendJson(res, 200, { status: 'ok' });
+    sendJson(res, 200, { status: 'ok', engine: 'ddddocr-node' });
     return;
   }
 
@@ -228,6 +200,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/' && req.method === 'GET') {
     sendJson(res, 200, {
       service: 'ddddocr-openai-api',
+      engine: 'ddddocr-node',
       endpoints: ['/v1/chat/completions', '/v1/models', '/health']
     });
     return;
@@ -272,5 +245,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`ddddocr OpenAI-compatible API listening on http://${HOST}:${PORT}`);
+  console.log(`ddddocr-node OpenAI-compatible API listening on http://${HOST}:${PORT}`);
 });

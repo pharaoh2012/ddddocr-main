@@ -1,0 +1,24 @@
+{
+  "name": "ddddocr-main",
+  "version": "1.0.0",
+  "description": "",
+  "main": "server.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pharaoh2012/ddddocr-main.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/pharaoh2012/ddddocr-main/issues"
+  },
+  "homepage": "https://github.com/pharaoh2012/ddddocr-main#readme",
+  "dependencies": {
+    "ddddocr-node": "^2.3.0"
+  }
+}
